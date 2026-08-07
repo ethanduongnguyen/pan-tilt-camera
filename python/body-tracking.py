@@ -1,0 +1,114 @@
+import cv2 as cv
+import mediapipe as mp
+import serial
+from pathlib import Path
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+TASKS_PATH = BASE_DIR / 'python' / 'pose_landmarker_full.task'
+
+# Match this to ESP32-CAM
+VIDEO_SOURCE = 0
+
+# Simulated initial servo angles
+pan_angle = 90
+tilt_angle = 90
+
+# Proportional Control Constants
+Kp_pan = 0.02
+Kp_tilt = 0.02
+
+# Initialize Mediapipe Tasks API
+base_options = python.BaseOptions(model_asset_path = str(TASKS_PATH))
+options = vision.PoseLandmarkerOptions(
+    base_options = base_options,
+    running_mode = vision.RunningMode.IMAGE,
+    num_poses = 1,
+    min_pose_detection_confidence = 0.7,
+    min_tracking_confidence = 0.7
+)
+detector = vision.PoseLandmarker.create_from_options(options)
+
+# Start video capture
+cap = cv.VideoCapture(VIDEO_SOURCE, cv.CAP_DSHOW)
+
+# Deadzone
+DEADZONE_X = 40
+DEADZONE_Y = 40
+
+while cap.isOpened():
+    ret, frame = cap.read()
+    if not ret:
+        print("Could not grab a frame!")
+        cv.waitKey(1000)
+        break
+    
+    h, w, _ = frame.shape
+    frame_center_x, frame_center_y = int(w / 2), int(h / 2)
+    
+    # Convert BGR to RGB
+    image_rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=image_rgb)
+    
+    detection_result = detector.detect(mp_image)
+    
+    cv.drawMarker(frame, (frame_center_x, frame_center_y), (0, 255, 0), cv.MARKER_CROSS, 20, 2)
+    
+    # cv.rectangle(frame,
+    #             (frame_center_x - DEADZONE_X, frame_center_y - DEADZONE_Y),
+    #              (frame_center_x + DEADZONE_X, frame_center_y + DEADZONE_Y),
+    #              (0, 255, 255), 1)
+    
+    if detection_result.pose_landmarks:
+        landmarks = detection_result.pose_landmarks[0]
+        
+        x_coords = [int(lm.x * w) for lm in landmarks]
+        y_coords = [int(lm.y * h) for lm in landmarks]
+        
+        min_x = min(x_coords)
+        max_x = max(x_coords)
+        min_y = min(y_coords)
+        max_y = max(y_coords)
+        
+        body_center_x = int((min_x + max_x) / 2)
+        body_center_y = int((min_y + max_y) / 2)
+        
+        # Draw bounding box
+        cv.rectangle(frame, (min_x, min_y), (max_x, max_y), (255, 0, 0), 2)
+        cv.circle(frame, (body_center_x, body_center_y), 5, (0, 0, 255), -1)
+        
+        # Calculate raw error
+        error_x = body_center_x - frame_center_x
+        error_y = body_center_y - frame_center_y
+        
+        # Apply deadzone
+        if abs(error_x) < DEADZONE_X:
+            error_x = 0
+        if abs(error_y) < DEADZONE_Y:
+            error_y = 0
+        
+        # Calculate step size    
+        pan_step = error_x * Kp_pan
+        tilt_step = error_y * Kp_tilt
+        
+        pan_angle -= pan_step 
+        tilt_angle += tilt_step
+        
+        pan_angle = max(0, min(180, pan_angle))
+        tilt_angle = max(0, min(180, tilt_angle))
+        
+        status_color = (0, 255, 0) if error_x == 0 and error_y == 0 else (0, 0, 255)
+        
+        cv.putText(frame, f"Error X: {error_x} | Pan Angle: {int(pan_angle)}", (10, 30), 
+                    cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
+        cv.putText(frame, f"Error Y: {error_y} | Tilt Angle: {int(tilt_angle)}", (10, 60), 
+                    cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
+        
+    cv.imshow('Tracking Math Test with Deadzone', frame)
+    
+    if cv.waitKey(1) == ord('q'):
+        break
+    
+cap.release()
+cv.destroyAllWindows()
