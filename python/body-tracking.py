@@ -1,12 +1,23 @@
 import cv2 as cv
 import mediapipe as mp
 import serial
+import time
 from pathlib import Path
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TASKS_PATH = BASE_DIR / 'python' / 'pose_landmarker_full.task'
+
+PORT = 'COM3'
+BAUD_RATE = 115200
+
+try:
+    teensy = serial.Serial(PORT, BAUD_RATE, timeout = 1)
+    time.sleep(2)
+    print(f"Connected to Teensy 3.6 on {PORT}")
+except Exception as e:
+    print("Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
 
 # Match this to ESP32-CAM
 VIDEO_SOURCE = 0
@@ -31,7 +42,7 @@ options = vision.PoseLandmarkerOptions(
 detector = vision.PoseLandmarker.create_from_options(options)
 
 # Start video capture
-cap = cv.VideoCapture(VIDEO_SOURCE, cv.CAP_DSHOW)
+cap = cv.VideoCapture(VIDEO_SOURCE)
 
 # Deadzone
 DEADZONE_X = 40
@@ -55,6 +66,7 @@ while cap.isOpened():
     
     cv.drawMarker(frame, (frame_center_x, frame_center_y), (0, 255, 0), cv.MARKER_CROSS, 20, 2)
     
+    # Displays deadzone around center crosshair
     # cv.rectangle(frame,
     #             (frame_center_x - DEADZONE_X, frame_center_y - DEADZONE_Y),
     #              (frame_center_x + DEADZONE_X, frame_center_y + DEADZONE_Y),
