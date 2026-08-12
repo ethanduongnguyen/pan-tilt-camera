@@ -62,7 +62,7 @@ if not cap.isOpened():
 
 # Deadzone
 DEADZONE_X = 40
-DEADZONE_Y = 40
+DEADZONE_Y = 20
 
 while cap.isOpened():
     ret, frame = cap.read()
