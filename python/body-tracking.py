@@ -61,7 +61,7 @@ if not cap.isOpened():
     print("Failed to open camera stream. Please try again.")
 
 # Deadzone
-DEADZONE_X = 40
+DEADZONE_X = 20
 DEADZONE_Y = 20
 
 while cap.isOpened():

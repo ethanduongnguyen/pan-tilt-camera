@@ -29,6 +29,19 @@ const int TILT_MAX_DEG = 160;
 
 int panMinUs, panMaxUs, tiltMinUs, tiltMaxUs;
 
+// Tuning Configurations: PID algorithm 
+float Kp_pan = 0.17;
+float Kd_pan = 0.8;
+
+float Kp_tilt = 0.17;
+float Kd_tilt = 0.8;
+
+float rawErrorX = 0.0;
+float rawErrorY = 0.0;
+
+float prevRawErrorX = 0.0;
+float prevRawErrorY = 0.0;
+
 void calculateStepSize() {
   int packetSize = udp.parsePacket();
   if (packetSize) {
@@ -44,8 +57,18 @@ void calculateStepSize() {
         int rawErrorX = incomingData.substring(0, commaIndex).toInt();
         int rawErrorY = incomingData.substring(commaIndex + 1).toInt();
 
-        currentPanUs -= rawErrorX;
-        currentTiltUs += rawErrorY;
+        // Calculate derivative
+        float derivativeX = rawErrorX - prevRawErrorX;
+        float derivativeY = rawErrorY - prevRawErrorY;
+
+        float panStep = (rawErrorX * Kp_pan) + (derivativeX * Kd_pan);
+        float tiltStep = (rawErrorY * Kp_tilt) + (derivativeY * Kd_tilt);
+
+        prevRawErrorX = rawErrorX;
+        prevRawErrorY = rawErrorY;
+
+        currentPanUs -= panStep;
+        currentTiltUs += tiltStep;
 
         currentPanUs = constrain(currentPanUs, panMinUs, panMaxUs);
         currentTiltUs = constrain(currentTiltUs, tiltMinUs, tiltMaxUs);
