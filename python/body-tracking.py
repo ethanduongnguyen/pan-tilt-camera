@@ -94,7 +94,7 @@ while cap.isOpened():
         if abs(error_y) < DEADZONE_Y:
             error_y = 0
         
-        # Calculate step size    
+        # Calculate simulated step size    
         pan_step = error_x * Kp_pan
         tilt_step = error_y * Kp_tilt
         
@@ -106,15 +106,15 @@ while cap.isOpened():
         
         status_color = (0, 255, 0) if error_x == 0 and error_y == 0 else (0, 0, 255)
         
-        cv.putText(frame, f"Error X: {error_x} | Pan Angle: {int(pan_angle)}", (10, 30), 
+        cv.putText(frame, f"Error X: {error_x} | Simulated Pan Angle: {int(pan_angle)}", (10, 30), 
                     cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
-        cv.putText(frame, f"Error Y: {error_y} | Tilt Angle: {int(tilt_angle)}", (10, 60), 
+        cv.putText(frame, f"Error Y: {error_y} | Simulated Tilt Angle: {int(tilt_angle)}", (10, 60), 
                     cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
         
         # Send data to ESP32
         if esp32 is not None:
             # Format: pan, tilt \n
-            command = f"{int(pan_angle)},{int(tilt_angle)}\n"
+            command = f"{int(error_x)},{int(error_y)}\n"
             esp32.write(command.encode('utf-8'))
         
     cv.imshow('Tracking Math Test with Deadzone', frame)
