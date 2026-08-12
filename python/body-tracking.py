@@ -2,15 +2,25 @@ import cv2 as cv
 import mediapipe as mp
 import serial
 import time
+import socket
 from pathlib import Path
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 TASKS_PATH = BASE_DIR / 'python' / 'pose_landmarker_full.task'
 
+# Use this for wired connection to ESP32
 PORT = 'COM4'
 BAUD_RATE = 115200
+
+# Configure wireless connection via WiFi
+ESP32_IP = "192.168.1.246"
+UDB_PORT = 4210
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+print(f"Ready to send wireless UDP packets to {ESP32_IP}:{UDB_PORT}")
 
 esp32 = None
 try:
@@ -20,8 +30,9 @@ try:
 except Exception as e:
     print(f"Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
 
-# Match this to ESP32-CAM
+# Use this for webcam or computer-based simulation
 VIDEO_SOURCE = 0
+CAMERA_URL = "[http://192.168.1.245:81/stream](http://192.168.1.245:81/stream)"
 
 # Simulated initial servo angles
 pan_angle = 90
@@ -43,7 +54,7 @@ options = vision.PoseLandmarkerOptions(
 detector = vision.PoseLandmarker.create_from_options(options)
 
 # Start video capture
-cap = cv.VideoCapture(VIDEO_SOURCE)
+cap = cv.VideoCapture(CAMERA_URL)
 
 # Deadzone
 DEADZONE_X = 40
@@ -115,7 +126,7 @@ while cap.isOpened():
         if esp32 is not None:
             # Format: pan, tilt \n
             command = f"{int(error_x)},{int(error_y)}\n"
-            esp32.write(command.encode('utf-8'))
+            sock.sendto(command.encode('utf-8'), (ESP32_IP, UDB_PORT))
         
     cv.imshow('Tracking Math Test with Deadzone', frame)
     
