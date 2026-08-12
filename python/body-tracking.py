@@ -9,15 +9,16 @@ from mediapipe.tasks.python import vision
 BASE_DIR = Path(__file__).resolve().parent.parent
 TASKS_PATH = BASE_DIR / 'python' / 'pose_landmarker_full.task'
 
-PORT = 'COM3'
+PORT = 'COM4'
 BAUD_RATE = 115200
 
+esp32 = None
 try:
-    teensy = serial.Serial(PORT, BAUD_RATE, timeout = 1)
+    esp32 = serial.Serial(PORT, BAUD_RATE, timeout = 1)
     time.sleep(2)
-    print(f"Connected to Teensy 3.6 on {PORT}")
+    print(f"Connected to ESP32 on {PORT}")
 except Exception as e:
-    print("Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
+    print(f"Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
 
 # Match this to ESP32-CAM
 VIDEO_SOURCE = 0
@@ -69,26 +70,19 @@ while cap.isOpened():
     # Displays deadzone around center crosshair
     # cv.rectangle(frame,
     #             (frame_center_x - DEADZONE_X, frame_center_y - DEADZONE_Y),
-    #              (frame_center_x + DEADZONE_X, frame_center_y + DEADZONE_Y),
-    #              (0, 255, 255), 1)
+    #             (frame_center_x + DEADZONE_X, frame_center_y + DEADZONE_Y),
+    #             (0, 255, 255), 1)
     
     if detection_result.pose_landmarks:
         landmarks = detection_result.pose_landmarks[0]
         
-        x_coords = [int(lm.x * w) for lm in landmarks]
-        y_coords = [int(lm.y * h) for lm in landmarks]
+        left_shoulder = landmarks[11]
+        right_shoulder = landmarks[12]
         
-        min_x = min(x_coords)
-        max_x = max(x_coords)
-        min_y = min(y_coords)
-        max_y = max(y_coords)
-        
-        body_center_x = int((min_x + max_x) / 2)
-        body_center_y = int((min_y + max_y) / 2)
-        
-        # Draw bounding box
-        cv.rectangle(frame, (min_x, min_y), (max_x, max_y), (255, 0, 0), 2)
-        cv.circle(frame, (body_center_x, body_center_y), 5, (0, 0, 255), -1)
+        body_center_x = int(((left_shoulder.x + right_shoulder.x) / 2) * w)
+        body_center_y = int(((left_shoulder.y + right_shoulder.y) / 2) * h)
+
+        cv.circle(frame, (body_center_x, body_center_y), 4, (0, 0, 255), -1)
         
         # Calculate raw error
         error_x = body_center_x - frame_center_x
@@ -117,10 +111,19 @@ while cap.isOpened():
         cv.putText(frame, f"Error Y: {error_y} | Tilt Angle: {int(tilt_angle)}", (10, 60), 
                     cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
         
+        # Send data to ESP32
+        if esp32 is not None:
+            # Format: pan, tilt \n
+            command = f"{int(pan_angle)},{int(tilt_angle)}\n"
+            esp32.write(command.encode('utf-8'))
+        
     cv.imshow('Tracking Math Test with Deadzone', frame)
     
     if cv.waitKey(1) == ord('q'):
         break
     
+if esp32 is not None:
+    esp32.close()    
+
 cap.release()
 cv.destroyAllWindows()
