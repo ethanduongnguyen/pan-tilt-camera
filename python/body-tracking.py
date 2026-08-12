@@ -18,21 +18,22 @@ BAUD_RATE = 115200
 # Configure wireless connection via WiFi
 ESP32_IP = "192.168.1.246"
 UDB_PORT = 4210
+use_udp = True
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 print(f"Ready to send wireless UDP packets to {ESP32_IP}:{UDB_PORT}")
 
 esp32 = None
-try:
-    esp32 = serial.Serial(PORT, BAUD_RATE, timeout = 1)
-    time.sleep(2)
-    print(f"Connected to ESP32 on {PORT}")
-except Exception as e:
-    print(f"Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
+# try:
+#     esp32 = serial.Serial(PORT, BAUD_RATE, timeout = 1)
+#     time.sleep(2)
+#     print(f"Connected to ESP32 on {PORT}")
+# except Exception as e:
+#     print(f"Warning! Could not connect to {PORT}. Running in simulation mode without hardware.")
 
 # Use this for webcam or computer-based simulation
 VIDEO_SOURCE = 0
-CAMERA_URL = "[http://192.168.1.245:81/stream](http://192.168.1.245:81/stream)"
+CAMERA_URL = "http://192.168.1.245:81/stream"
 
 # Simulated initial servo angles
 pan_angle = 90
@@ -55,6 +56,9 @@ detector = vision.PoseLandmarker.create_from_options(options)
 
 # Start video capture
 cap = cv.VideoCapture(CAMERA_URL)
+
+if not cap.isOpened():
+    print("Failed to open camera stream. Please try again.")
 
 # Deadzone
 DEADZONE_X = 40
@@ -117,18 +121,18 @@ while cap.isOpened():
         
         status_color = (0, 255, 0) if error_x == 0 and error_y == 0 else (0, 0, 255)
         
-        cv.putText(frame, f"Error X: {error_x} | Simulated Pan Angle: {int(pan_angle)}", (10, 30), 
-                    cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
-        cv.putText(frame, f"Error Y: {error_y} | Simulated Tilt Angle: {int(tilt_angle)}", (10, 60), 
-                    cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
+        # cv.putText(frame, f"Error X: {error_x} | Simulated Pan Angle: {int(pan_angle)}", (10, 30), 
+        #             cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
+        # cv.putText(frame, f"Error Y: {error_y} | Simulated Tilt Angle: {int(tilt_angle)}", (10, 60), 
+        #             cv.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
         
         # Send data to ESP32
-        if esp32 is not None:
+        if use_udp:
             # Format: pan, tilt \n
             command = f"{int(error_x)},{int(error_y)}\n"
             sock.sendto(command.encode('utf-8'), (ESP32_IP, UDB_PORT))
         
-    cv.imshow('Tracking Math Test with Deadzone', frame)
+    cv.imshow('ESP32-CAM View', frame)
     
     if cv.waitKey(1) == ord('q'):
         break
