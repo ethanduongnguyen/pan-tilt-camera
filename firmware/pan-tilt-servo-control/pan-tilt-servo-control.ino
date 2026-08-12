@@ -31,16 +31,20 @@ int panMinUs, panMaxUs, tiltMinUs, tiltMaxUs;
 
 // Tuning Configurations: PID algorithm 
 float Kp_pan = 0.17;
-float Kd_pan = 0.8;
+float Kd_pan = 0.9;
 
 float Kp_tilt = 0.17;
-float Kd_tilt = 0.8;
+float Kd_tilt = 0.9;
 
-float rawErrorX = 0.0;
-float rawErrorY = 0.0;
+// Exponential Moving Average Filter Configuration (set alpha from 0.0 to 1.0)
+float alpha = 0.3;
 
-float prevRawErrorX = 0.0;
-float prevRawErrorY = 0.0;
+float smoothedErrorX = 0.0;
+float smoothedErrorY = 0.0;
+
+float prevSmoothedErrorX = 0.0;
+float prevSmoothedErrorY = 0.0;
+
 
 void calculateStepSize() {
   int packetSize = udp.parsePacket();
@@ -56,16 +60,19 @@ void calculateStepSize() {
         // Extract X and Y raw errors
         int rawErrorX = incomingData.substring(0, commaIndex).toInt();
         int rawErrorY = incomingData.substring(commaIndex + 1).toInt();
+        
+        smoothedErrorX = (alpha * rawErrorX) + (1 - alpha) * smoothedErrorX;
+        smoothedErrorY = (alpha * rawErrorY) + (1 - alpha) * smoothedErrorY;
 
         // Calculate derivative
-        float derivativeX = rawErrorX - prevRawErrorX;
-        float derivativeY = rawErrorY - prevRawErrorY;
+        float derivativeX = smoothedErrorX - prevSmoothedErrorX;
+        float derivativeY = smoothedErrorY - prevSmoothedErrorY;
 
-        float panStep = (rawErrorX * Kp_pan) + (derivativeX * Kd_pan);
-        float tiltStep = (rawErrorY * Kp_tilt) + (derivativeY * Kd_tilt);
+        float panStep = (smoothedErrorX * Kp_pan) + (derivativeX * Kd_pan);
+        float tiltStep = (smoothedErrorY * Kp_tilt) + (derivativeY * Kd_tilt);
 
-        prevRawErrorX = rawErrorX;
-        prevRawErrorY = rawErrorY;
+        prevSmoothedErrorX = smoothedErrorX;
+        prevSmoothedErrorY = smoothedErrorY;
 
         currentPanUs -= panStep;
         currentTiltUs += tiltStep;
