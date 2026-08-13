@@ -6,7 +6,7 @@ import socket
 from pathlib import Path
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
-from latest_frame_reader import LatestFrameReader
+from threaded_background_reader import LatestFrameReader
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
