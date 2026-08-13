@@ -6,6 +6,7 @@ import socket
 from pathlib import Path
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
+from latest_frame_reader import LatestFrameReader
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -55,7 +56,7 @@ options = vision.PoseLandmarkerOptions(
 detector = vision.PoseLandmarker.create_from_options(options)
 
 # Start video capture
-cap = cv.VideoCapture(CAMERA_URL)
+cap = LatestFrameReader(CAMERA_URL)
 
 if not cap.isOpened():
     print("Failed to open camera stream. Please try again.")
@@ -64,12 +65,19 @@ if not cap.isOpened():
 DEADZONE_X = 20
 DEADZONE_Y = 20
 
+missed_frames = 0
+MAX_MISSED_FRAMES = 150
+
 while cap.isOpened():
-    ret, frame = cap.read()
-    if not ret:
-        print("Could not grab a frame!")
-        cv.waitKey(1000)
-        break
+    frame = cap.read()
+    if frame is None:
+        missed_frames += 1
+        if missed_frames > MAX_MISSED_FRAMES:
+            print("No frames received. Exiting.")
+            break
+        cv.waitKey(20)
+        continue
+    missed_frames = 0
     
     h, w, _ = frame.shape
     frame_center_x, frame_center_y = int(w / 2), int(h / 2)

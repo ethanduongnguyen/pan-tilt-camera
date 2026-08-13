@@ -30,11 +30,11 @@ const int TILT_MAX_DEG = 160;
 int panMinUs, panMaxUs, tiltMinUs, tiltMaxUs;
 
 // Tuning Configurations: PID algorithm 
-float Kp_pan = 0.17;
-float Kd_pan = 0.9;
+float Kp_pan = 0.15;
+float Kd_pan = 0.1;
 
-float Kp_tilt = 0.17;
-float Kd_tilt = 0.9;
+float Kp_tilt = 0.15;
+float Kd_tilt = 0.1;
 
 // Exponential Moving Average Filter Configuration (set alpha from 0.0 to 1.0)
 float alpha = 0.3;
