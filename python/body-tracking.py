@@ -17,7 +17,7 @@ PORT = 'COM4'
 BAUD_RATE = 115200
 
 # Configure wireless connection via WiFi
-ESP32_IP = "192.168.1.246"
+ESP32_IP = "**"
 UDB_PORT = 4210
 use_udp = True
 
@@ -34,7 +34,7 @@ esp32 = None
 
 # Use this for webcam or computer-based simulation
 VIDEO_SOURCE = 0
-CAMERA_URL = "http://192.168.1.245:81/stream"
+CAMERA_URL = "**"
 
 # Simulated initial servo angles
 pan_angle = 90
