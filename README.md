@@ -17,8 +17,7 @@
 - [X] Develop computer-vision pipeline in Python
 - [X] Establish communication between Python script and ESP32/ESP32-CAM
 - [X] Write software for calculating servo adjustments
-- [ ] Develop custom PCB for electronics
-- [ ] Design and 3D print new housing, inspired by the Star Wards BD-1 droid
+- [X] Design and 3D print new housing, inspired by the Star Wards BD-1 droid
 
 ## Goal
 Develop a smooth, human-tracking camera module. This project is phase one of a larger wheel-legged robot project inspired by Mondo Robotics' Beni robot.
